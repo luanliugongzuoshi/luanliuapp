@@ -1291,7 +1291,16 @@ html[data-theme="light"] .card::after {
   const ACCOUNTS_URL = "https://raw.githubusercontent.com/luanliugongzuoshi/luanliuuer/main/accounts.txt";
   const NOTICE_URL   = "https://raw.githubusercontent.com/luanliugongzuoshi/luanliuuer/main/notice.txt";
   const RENEW_URL = "https://raw.githubusercontent.com/luanliugongzuoshi/luanliuuer/main/IMG_0973.jpeg";
-  const LUANLIU_KEY = "luanliu-2026-key";   // 必须和后台一致
+  const LUANLIU_KEY = "luanliu-2026-key"; 
+  let presenceWs = null;
+function connectPresence(username) {
+  if (presenceWs) { try { presenceWs.close(); } catch {} }
+  const url = `wss://luanliu-presence.desmondleung1026.workers.dev/?user=${encodeURIComponent(username)}`;
+  presenceWs = new WebSocket(url);
+  presenceWs.onclose = () => {
+    setTimeout(() => { if (currentUser) connectPresence(currentUser); }, 5000);
+  };
+}  // 必须和后台一致
   const SESSION_KEY = "luanliu_session";
   const LOGIN_LOCK_KEY = "luanliu_login_lock";
   const STEP_PREFIX = "luanliu_steps_";
@@ -1834,6 +1843,7 @@ html[data-theme="light"] .card::after {
       renderProfile();
       renderExpireBanner();
       renderWatermark(user);
+      connectPresence(user);
       goHome();
       loadNotice();
     } else {
@@ -2187,6 +2197,7 @@ html[data-theme="light"] .card::after {
 
   function logout() {
     clearSession();
+    if (presenceWs) { try { presenceWs.close(); } catch {} presenceWs = null; }
     currentUser = null;
     currentPerms = [];
     currentExpire = "";
@@ -2281,6 +2292,7 @@ html[data-theme="light"] .card::after {
       renderProfile();
       renderExpireBanner();
       renderWatermark(currentUser);
+      connectPresence(currentUser);
       goHome();
       loadNotice();
     }
