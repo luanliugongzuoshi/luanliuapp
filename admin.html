@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>乱流工作室 · 后台管理</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%23000000'/><text x='50%' y='56%' font-size='62' font-family='sans-serif' font-weight='900' fill='%23ff375f' text-anchor='middle' dominant-baseline='middle'>A</text></svg>">
+<style>
+  :root { --bg:#000; --surface:#0c0c0e; --surface-2:#141417; --border:rgba(255,255,255,0.10); --border-strong:rgba(255,255,255,0.28); --text:#fff; --text-dim:#8e8e93; --text-mid:#c7c7cc; --pink:#ff375f; --green:#34c759; --red:#ff453a; --warn:#ff9f0a; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { min-height:100%; }
+  body { background:var(--bg); color:var(--text); font-family:-apple-system,"SF Pro Display","PingFang SC","Microsoft YaHei",sans-serif; line-height:1.6; overflow-x:hidden; -webkit-font-smoothing:antialiased; }
+  .bg-glow { position:fixed; top:-30%; left:50%; transform:translateX(-50%); width:80vw; height:60vh; background:radial-gradient(ellipse at center, rgba(255,55,95,0.10) 0%, transparent 65%); filter:blur(70px); pointer-events:none; }
+
+  #admin-login { position:fixed; inset:0; z-index:9999; background:#000; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  #admin-login.hidden { display:none; }
+  .lock-icon { font-size:36px; margin-bottom:22px; opacity:.9; }
+  .login-title { font-size:22px; font-weight:700; margin-bottom:20px; }
+  .login-input { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px 20px; color:var(--text); font-size:16px; text-align:center; outline:none; margin-bottom:14px; width:260px; }
+  .login-input:focus { border-color:var(--border-strong); box-shadow:0 0 0 4px rgba(255,255,255,0.05); }
+  .login-error { color:var(--pink); font-size:13px; height:20px; margin-bottom:12px; }
+  .login-btn { padding:13px 36px; border-radius:999px; font-size:15px; font-weight:600; color:#000; background:#fff; border:none; cursor:pointer; }
+
+  #admin-main { display:none; position:relative; z-index:1; }
+  #admin-main.active { display:block; }
+  .container { max-width:920px; margin:0 auto; padding:60px 24px 80px; }
+  .head { display:flex; align-items:center; justify-content:space-between; margin-bottom:24px; flex-wrap:wrap; gap:12px; }
+  .head h1 { font-size:24px; font-weight:700; }
+  .head .badge { font-size:11px; padding:4px 10px; border-radius:999px; border:1px solid var(--pink); color:var(--pink); background:rgba(255,55,95,0.08); }
+
+  .sync-bar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:12px 16px; margin-bottom:20px; font-size:13px; color:var(--text-mid); }
+  .sync-bar .dot { width:8px; height:8px; border-radius:50%; background:var(--text-dim); }
+  .sync-bar .dot.ok { background:var(--green); box-shadow:0 0 8px var(--green); }
+  .sync-bar .dot.err { background:var(--red); box-shadow:0 0 8px var(--red); }
+  .sync-bar .spacer { flex:1; }
+
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:22px; margin-bottom:20px; }
+  .card-title { font-size:14px; font-weight:600; color:var(--text-mid); margin-bottom:14px; }
+
+  .stats-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); gap:10px; }
+  .stat-box { background:var(--surface-2); border:1px solid rgba(255,255,255,0.06); border-radius:12px; padding:14px 16px; text-align:left; }
+  .stat-box .stat-num { font-size:24px; font-weight:800; color:#fff; line-height:1.2; }
+  .stat-box .stat-label { font-size:12px; color:var(--text-dim); margin-top:2px; }
+  .stat-box.total .stat-num { color:var(--green); }
+  .stat-box.expired .stat-num { color:var(--pink); }
+  .stat-box.warn .stat-num { color:var(--warn); }
+
+  /* 到期提醒区 */
+  .remind-wrap { display:flex; flex-direction:column; gap:14px; }
+  .remind-group { background:var(--surface-2); border:1px solid rgba(255,255,255,0.06); border-radius:14px; padding:14px 16px; }
+  .remind-group.expired { border-color:rgba(255,55,95,0.3); background:rgba(255,55,95,0.06); }
+  .remind-group.warn { border-color:rgba(255,159,10,0.3); background:rgba(255,159,10,0.06); }
+  .remind-title { font-size:13px; font-weight:700; margin-bottom:10px; display:flex; align-items:center; gap:8px; }
+  .remind-group.expired .remind-title { color:var(--pink); }
+  .remind-group.warn .remind-title { color:var(--warn); }
+  .remind-list { display:flex; flex-wrap:wrap; gap:8px; }
+  .remind-item { display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px; font-size:12px; cursor:pointer; border:1px solid var(--border); background:var(--surface); color:var(--text-mid); }
+  .remind-item:hover { border-color:var(--border-strong); color:#fff; }
+  .remind-item .days { font-weight:700; }
+  .remind-group.expired .remind-item .days { color:var(--pink); }
+  .remind-group.warn .remind-item .days { color:var(--warn); }
+  .remind-empty { font-size:12px; color:var(--text-dim); }
+
+  /* 搜索 + 筛选 */
+  .toolbar { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
+  .search-box { flex:1; min-width:200px; display:flex; align-items:center; gap:8px; background:var(--surface-2); border:1px solid var(--border); border-radius:999px; padding:9px 16px; }
+  .search-box input { flex:1; background:transparent; border:none; outline:none; color:var(--text); font-size:13px; font-family:inherit; }
+  .search-box input::placeholder { color:var(--text-dim); }
+  .search-box .s-icon { width:15px; height:15px; color:var(--text-dim); display:grid; place-items:center; }
+  .search-box .s-icon svg { width:15px; height:15px; }
+  .filter-chips { display:flex; gap:8px; flex-wrap:wrap; }
+  .filter-chip { padding:7px 14px; border-radius:999px; font-size:12px; color:var(--text-mid); background:var(--surface-2); border:1px solid var(--border); cursor:pointer; white-space:nowrap; }
+  .filter-chip.active { background:#fff; color:#000; border-color:#fff; }
+  .filter-chip .cnt { opacity:0.6; margin-left:4px; }
+
+  .btn-row { display:flex; gap:10px; flex-wrap:wrap; margin-top:14px; }
+  .btn { padding:9px 18px; border-radius:999px; font-size:13px; font-weight:600; cursor:pointer; border:1px solid var(--border); background:transparent; color:var(--text-mid); transition:all .2s; font-family:inherit; }
+  .btn:hover { color:#fff; border-color:var(--border-strong); background:var(--surface-2); }
+  .btn.primary { color:#000; background:#fff; border:none; }
+  .btn.danger { color:var(--red); border-color:rgba(255,69,58,0.35); }
+
+  .acct-list { display:flex; flex-direction:column; gap:12px; }
+  .acct-card { background:var(--surface-2); border:1px solid rgba(255,255,255,0.06); border-radius:14px; padding:14px 16px; display:flex; flex-direction:column; gap:10px; }
+  .acct-row-top { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .acct-field { background:transparent; border:1px solid transparent; border-radius:8px; padding:7px 10px; color:var(--text); font-size:13px; outline:none; font-family:inherit; min-width:0; }
+  .acct-field:focus { border-color:var(--border-strong); background:var(--surface); }
+  .acct-field.email { flex:1 1 200px; }
+  .acct-field.pass { flex:1 1 120px; font-family:"SF Mono",Consolas,monospace; }
+  .acct-field.expire { flex:0 0 140px; color:var(--text-mid); }
+  .acct-del { flex-shrink:0; width:32px; height:32px; border-radius:50%; display:grid; place-items:center; cursor:pointer; background:rgba(255,69,58,0.10); color:var(--red); border:1px solid rgba(255,69,58,0.25); font-size:16px; font-weight:700; }
+
+  .perm-row { display:flex; gap:8px; flex-wrap:wrap; }
+  .perm-chip { display:inline-flex; align-items:center; gap:5px; padding:5px 12px; border-radius:999px; font-size:12px; cursor:pointer; border:1px solid var(--border); color:var(--text-dim); background:transparent; transition:all .15s; user-select:none; }
+  .perm-chip.on { color:#000; background:#fff; border-color:#fff; }
+
+  .perm-summary { font-size:12px; color:var(--text-dim); padding:2px 4px 0; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .perm-summary .name { color:var(--text); font-weight:600; background:rgba(255,255,255,0.06); padding:2px 8px; border-radius:999px; }
+  .perm-summary .none { color:var(--pink); font-weight:600; }
+  .perm-summary .exp-tag { padding:2px 8px; border-radius:999px; font-weight:600; }
+  .perm-summary .exp-ok { background:rgba(52,199,89,0.12); color:var(--green); }
+  .perm-summary .exp-warn { background:rgba(255,159,10,0.12); color:var(--warn); }
+  .perm-summary .exp-expired { background:rgba(255,55,95,0.12); color:var(--pink); }
+  .perm-summary .exp-invalid { background:rgba(255,255,255,0.08); color:var(--text-dim); }
+
+  .empty-hint { font-size:13px; color:var(--text-dim); text-align:center; padding:20px; }
+  .output-box { width:100%; min-height:100px; background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:14px; color:var(--text); font-family:"SF Mono",Consolas,monospace; font-size:13px; line-height:1.7; white-space:pre-wrap; word-break:break-all; }
+
+  .toast { position:fixed; bottom:28px; left:50%; transform:translateX(-50%) translateY(20px); background:#fff; color:#000; padding:10px 22px; border-radius:999px; font-size:13px; font-weight:600; opacity:0; pointer-events:none; transition:all .3s; z-index:99999; }
+  .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+  footer { text-align:center; padding:30px; font-size:12px; color:var(--text-dim); border-top:1px solid var(--border); margin-top:40px; }
+</style>
+</head>
+<body>
+
+<div class="bg-glow"></div>
+
+<div id="admin-login">
+  <div class="lock-icon">🔐</div>
+  <div class="login-title">后台管理</div>
+  <input type="password" id="admin-pw" class="login-input" placeholder="请输入管理员密码" autocomplete="off">
+  <div id="admin-pw-error" class="login-error"></div>
+  <button class="login-btn" id="admin-login-btn">进入</button>
+</div>
+
+<div id="admin-main">
+  <div class="container">
+    <div class="head">
+      <h1>账号 & 权限管理</h1>
+      <div class="badge">乱流工作室 · 后台</div>
+    </div>
+
+    <div class="sync-bar">
+      <span class="dot" id="sync-dot"></span>
+      <span id="sync-text">正在连接 GitHub…</span>
+      <span class="spacer"></span>
+      <button class="btn" onclick="syncFromGitHub(true)">重新拉取</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">功能开通总览</div>
+      <div class="stats-grid" id="stats-grid"></div>
+    </div>
+
+    <div class="card" id="remind-card">
+      <div class="card-title">到期提醒（香港时间）</div>
+      <div class="remind-wrap" id="remind-wrap"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">账号列表（邮箱 / 密码 / 到期日 / 开通服务）</div>
+
+      <div class="toolbar">
+        <div class="search-box">
+          <span class="s-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></svg>
+          </span>
+          <input type="text" id="acct-search" placeholder="搜索邮箱 / 权限…" autocomplete="off">
+        </div>
+        <div class="filter-chips" id="filter-chips">
+          <div class="filter-chip active" data-filter="all">全部<span class="cnt" id="cnt-all">0</span></div>
+          <div class="filter-chip" data-filter="expired">已过期<span class="cnt" id="cnt-expired">0</span></div>
+          <div class="filter-chip" data-filter="warn">7 天内到期<span class="cnt" id="cnt-warn">0</span></div>
+          <div class="filter-chip" data-filter="permanent">永久<span class="cnt" id="cnt-permanent">0</span></div>
+        </div>
+      </div>
+
+      <div class="acct-list" id="acct-list"></div>
+      <div class="btn-row">
+        <button class="btn primary" onclick="addAccount()">＋ 添加账号</button>
+        <button class="btn" onclick="syncFromGitHub(true)">从 GitHub 刷新</button>
+        <button class="btn danger" onclick="clearAll()">清空列表</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">生成新的 accounts.txt（加密后一行，不再输出明文）</div>
+      <div class="output-box" id="output-box">（点下面按钮生成）</div>
+      <div class="btn-row">
+        <button class="btn primary" onclick="generateOutput()">生成加密文本</button>
+        <button class="btn" onclick="copyOutput()">复制全部</button>
+      </div>
+    </div>
+
+    <footer>© 乱流工作室 · 后台管理（仅本地使用）</footer>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const ADMIN_PASSWORD = "admin2026";
+  const ACCOUNTS_URL = "https://raw.githubusercontent.com/luanliugongzuoshi/luanliuuer/main/accounts.txt";
+  const LUANLIU_KEY = "luanliu-2026-key";   // 主站解密也用同一个
+
+  // ==========================================
+// Cloudflare 在线状态
+// ==========================================
+let presenceWs = null;
+let onlineUsers = new Set();
+
+function connectPresence() {
+  if (presenceWs) { try { presenceWs.close(); } catch {} }
+  const url = `wss://luanliu-presence.desmondleung1026.workers.dev/?user=__admin__`;
+  presenceWs = new WebSocket(url);
+
+  presenceWs.onopen = () => {
+    console.log('后台已连接在线状态服务');
+  };
+
+  presenceWs.onmessage = (e) => {
+    try {
+      const data = JSON.parse(e.data);
+      const list = data.online || [];
+      onlineUsers = new Set(list.filter(u => u !== '__admin__' && u !== 'unknown'));
+      renderList();  // 重新渲染列表，更新绿灯
+    } catch {}
+  };
+
+  presenceWs.onclose = () => {
+    setTimeout(() => {
+      if (document.getElementById('admin-main').classList.contains('active')) {
+        connectPresence();
+      }
+    }, 5000);
+  };
+}
+
+  const SERVICES = [
+    { key: "roblox", label: "Roblox" },
+    { key: "sign",   label: "签名工具" },
+    { key: "check",  label: "验机" },
+    { key: "mdm",    label: "MDM" },
+    { key: "wechat", label: "微信小号" },
+    { key: "blox",   label: "Blox 定制" }
+  ];
+
+  const loginScreen = document.getElementById("admin-login");
+  const adminMain = document.getElementById("admin-main");
+  const adminPw = document.getElementById("admin-pw");
+  const adminPwError = document.getElementById("admin-pw-error");
+
+  function tryAdminLogin() {
+    if (adminPw.value === ADMIN_PASSWORD) {
+      loginScreen.classList.add("hidden");
+      adminMain.classList.add("active");
+      syncFromGitHub();
+      connectPresence();
+    } else {
+      adminPwError.innerText = "密码错误";
+      adminPw.value = ""; adminPw.focus();
+    }
+  }
+  document.getElementById("admin-login-btn").addEventListener("click", tryAdminLogin);
+  adminPw.addEventListener("keypress", e => { if (e.key === "Enter") tryAdminLogin(); });
+
+  let accounts = [];
+  let currentFilter = "all";
+  let currentSearch = "";
+
+  function setSyncState(state, text) {
+    document.getElementById("sync-dot").className = "dot " + state;
+    document.getElementById("sync-text").innerText = text;
+  }
+
+  // ==========================================
+  // 加解密（AES-GCM）
+  // ==========================================
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+
+  function b64ToBytes(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function bytesToB64(bytes) {
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  async function getCryptoKey() {
+    const raw = await crypto.subtle.digest("SHA-256", enc.encode(LUANLIU_KEY));
+    return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+  }
+
+  // 明文 accounts 数组 -> 密文 "v1:ivB64:ctB64"
+  async function encryptAccounts(list) {
+    const key = await getCryptoKey();
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const plain = enc.encode(JSON.stringify(list));
+    const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plain);
+    return "v1:" + bytesToB64(iv) + ":" + bytesToB64(new Uint8Array(ct));
+  }
+
+  // 密文 "v1:ivB64:ctB64" -> 数组
+  async function decryptAccounts(blob) {
+    const parts = blob.trim().split(":");
+    if (parts.length !== 3 || parts[0] !== "v1") throw new Error("格式不对");
+    const iv = b64ToBytes(parts[1]);
+    const ct = b64ToBytes(parts[2]);
+    const key = await getCryptoKey();
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
+    const arr = JSON.parse(dec.decode(pt));
+    if (!Array.isArray(arr)) throw new Error("内容不是数组");
+    return arr;
+  }
+
+  function normalizeAccounts(rawList) {
+    return rawList.map(a => ({
+      email: (a.email || "").trim(),
+      pass: (a.pass || "").trim(),
+      perms: Array.isArray(a.perms) ? a.perms.filter(k => SERVICES.some(s => s.key === k)) : [],
+      expire: (a.expire || "").trim()
+    })).filter(a => a.email || a.pass);
+  }
+
+  // ==========================================
+  // 香港时区工具（和主站一致）
+  // ==========================================
+  const HK_OFFSET = 8 * 60 * 60 * 1000;
+
+  function hkExpireMs(expireStr) {
+    if (!expireStr) return null;
+    const e = expireStr.trim().toLowerCase();
+    if (e === "permanent" || e === "never") return null;
+    const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(expireStr.trim());
+    if (!m) return "INVALID";
+    const y = parseInt(m[1], 10), mo = parseInt(m[2], 10), d = parseInt(m[3], 10);
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return "INVALID";
+    const ms = Date.UTC(y, mo - 1, d, 15, 59, 59, 999);
+    const check = new Date(ms);
+    if (check.getUTCFullYear() !== y || check.getUTCMonth() !== mo - 1 || check.getUTCDate() !== d) return "INVALID";
+    return ms;
+  }
+  function isExpired(expireStr) {
+    const ms = hkExpireMs(expireStr);
+    if (ms === null || ms === "INVALID") return false;
+    return Date.now() > ms;
+  }
+  function getRemainDays(expireStr) {
+    const ms = hkExpireMs(expireStr);
+    if (ms === null || ms === "INVALID") return null;
+    const nowHk = Date.now() + HK_OFFSET;
+    const todayHk = Math.floor(nowHk / 86400000) * 86400000;
+    const expireHk = Math.floor((ms + HK_OFFSET) / 86400000) * 86400000;
+    return Math.round((expireHk - todayHk) / 86400000);
+  }
+  function isInvalidDate(expireStr) { return hkExpireMs(expireStr) === "INVALID"; }
+  function isPermanent(expireStr) {
+    if (!expireStr) return true;
+    const e = expireStr.trim().toLowerCase();
+    return e === "permanent" || e === "never" || e === "";
+  }
+  function getExpireStatus(expireStr) {
+    if (isPermanent(expireStr)) return { type: "permanent", days: null };
+    if (isInvalidDate(expireStr)) return { type: "invalid", days: null };
+    const days = getRemainDays(expireStr);
+    if (days < 0) return { type: "expired", days };
+    if (days <= 7) return { type: "warn", days };
+    return { type: "ok", days };
+  }
+
+  // ==========================================
+  // 同步：自动识别明文 / 密文
+  // ==========================================
+  async function syncFromGitHub(manual) {
+    setSyncState("", "正在从 GitHub 拉取…");
+    try {
+      const res = await fetch(ACCOUNTS_URL + (manual ? "?t=" + Date.now() : ""), { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const text = (await res.text()).trim();
+      let parsed = [];
+
+      if (text.startsWith("v1:")) {
+        // 密文
+        const arr = await decryptAccounts(text);
+        parsed = normalizeAccounts(arr);
+        setSyncState("ok", "已同步（加密）· " + parsed.length + " 个账号 · " + new Date().toLocaleTimeString());
+      } else {
+        // 旧明文格式，兼容
+        const lines = text.split("\n").map(l => l.trim()).filter(l => l && !l.startsWith("#"));
+        lines.forEach(line => {
+          const parts = line.split(":");
+          if (parts.length < 2) return;
+          const email = parts[0].trim();
+          const pass = parts[1].trim();
+          const permStr = (parts[2] || "").trim().toLowerCase();
+          const expire = (parts[3] || "").trim();
+          let perms = [];
+          if (permStr === "all") perms = SERVICES.map(s => s.key);
+          else perms = permStr.split(",").map(x => x.trim()).filter(x => SERVICES.some(s => s.key === x));
+          if (email && pass) parsed.push({ email, pass, perms, expire });
+        });
+        setSyncState("ok", "已同步（明文兼容）· " + parsed.length + " 个账号 · " + new Date().toLocaleTimeString());
+      }
+
+      accounts = parsed;
+      renderAll();
+      if (manual) showToast("已刷新，共 " + parsed.length + " 个账号");
+    } catch (e) {
+      setSyncState("err", "拉取/解密失败：" + e.message);
+      if (manual) showToast("拉取失败");
+    }
+  }
+
+  function renderAll() { renderStats(); renderRemind(); renderFilterCounts(); renderList(); }
+
+  function renderStats() {
+    const grid = document.getElementById("stats-grid");
+    const total = accounts.length;
+    const expiredCount = accounts.filter(a => getExpireStatus(a.expire).type === "expired").length;
+    const warnCount = accounts.filter(a => getExpireStatus(a.expire).type === "warn").length;
+    const items = SERVICES.map(s => {
+      const count = accounts.filter(a => a.perms.includes(s.key) && getExpireStatus(a.expire).type !== "expired").length;
+      return `<div class="stat-box"><div class="stat-num">${count}</div><div class="stat-label">${s.label}</div></div>`;
+    }).join("");
+    grid.innerHTML =
+      `<div class="stat-box total"><div class="stat-num">${total}</div><div class="stat-label">总账号数</div></div>` +
+      `<div class="stat-box expired"><div class="stat-num">${expiredCount}</div><div class="stat-label">已过期</div></div>` +
+      `<div class="stat-box warn"><div class="stat-num">${warnCount}</div><div class="stat-label">7 天内到期</div></div>` +
+      items;
+  }
+
+  function renderRemind() {
+    const wrap = document.getElementById("remind-wrap");
+    const expiredList = [];
+    const warnList = [];
+
+    accounts.forEach((a, i) => {
+      const st = getExpireStatus(a.expire);
+      if (st.type === "expired") expiredList.push({ a, i, days: st.days });
+      else if (st.type === "warn") warnList.push({ a, i, days: st.days });
+    });
+
+    expiredList.sort((x, y) => x.days - y.days);
+    warnList.sort((x, y) => x.days - y.days);
+
+    if (!expiredList.length && !warnList.length) {
+      wrap.innerHTML = '<div class="remind-empty">暂无过期或即将到期的账号。</div>';
+      return;
+    }
+
+    let html = "";
+    if (expiredList.length) {
+      html += `<div class="remind-group expired">
+        <div class="remind-title">已过期（${expiredList.length}）</div>
+        <div class="remind-list">${expiredList.map(x =>
+          `<span class="remind-item" onclick="focusAccount(${x.i})">${esc(x.a.email)} <span class="days">${Math.abs(x.days)} 天前</span></span>`
+        ).join("")}</div>
+      </div>`;
+    }
+    if (warnList.length) {
+      html += `<div class="remind-group warn">
+        <div class="remind-title">7 天内到期（${warnList.length}）</div>
+        <div class="remind-list">${warnList.map(x => {
+          const d = x.days;
+          const text = d === 0 ? "今天到期" : "剩 " + d + " 天";
+          return `<span class="remind-item" onclick="focusAccount(${x.i})">${esc(x.a.email)} <span class="days">${text}</span></span>`;
+        }).join("")}</div>
+      </div>`;
+    }
+    wrap.innerHTML = html;
+  }
+
+  function focusAccount(i) {
+    currentFilter = "all";
+    currentSearch = "";
+    document.getElementById("acct-search").value = "";
+    document.querySelectorAll(".filter-chip").forEach(c => c.classList.toggle("active", c.dataset.filter === "all"));
+    renderList();
+    setTimeout(() => {
+      const cards = document.querySelectorAll(".acct-card");
+      const card = cards[i];
+      if (card) {
+        card.scrollIntoView({ behavior: "smooth", block: "center" });
+        card.style.outline = "1px solid var(--pink)";
+        setTimeout(() => { card.style.outline = ""; }, 1500);
+      }
+    }, 50);
+  }
+
+  function renderFilterCounts() {
+    const total = accounts.length;
+    const expired = accounts.filter(a => getExpireStatus(a.expire).type === "expired").length;
+    const warn = accounts.filter(a => getExpireStatus(a.expire).type === "warn").length;
+    const permanent = accounts.filter(a => getExpireStatus(a.expire).type === "permanent").length;
+    document.getElementById("cnt-all").innerText = total;
+    document.getElementById("cnt-expired").innerText = expired;
+    document.getElementById("cnt-warn").innerText = warn;
+    document.getElementById("cnt-permanent").innerText = permanent;
+  }
+
+  function getFilteredAccounts() {
+    const q = currentSearch.toLowerCase();
+    return accounts.filter(a => {
+      const st = getExpireStatus(a.expire).type;
+      if (currentFilter === "expired" && st !== "expired") return false;
+      if (currentFilter === "warn" && st !== "warn") return false;
+      if (currentFilter === "permanent" && st !== "permanent") return false;
+      if (q) {
+        const permNames = a.perms.map(k => {
+          const s = SERVICES.find(x => x.key === k);
+          return s ? s.label.toLowerCase() : k.toLowerCase();
+        }).join(",");
+        const hay = (a.email + " " + a.pass + " " + permNames).toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  function renderList() {
+    const list = document.getElementById("acct-list");
+    const pairs = [];
+    accounts.forEach((a, i) => {
+      const st = getExpireStatus(a.expire).type;
+      if (currentFilter === "expired" && st !== "expired") return;
+      if (currentFilter === "warn" && st !== "warn") return;
+      if (currentFilter === "permanent" && st !== "permanent") return;
+      if (currentSearch) {
+        const permNames = a.perms.map(k => {
+          const s = SERVICES.find(x => x.key === k);
+          return s ? s.label.toLowerCase() : k.toLowerCase();
+        }).join(",");
+        const hay = (a.email + " " + a.pass + " " + permNames).toLowerCase();
+        if (!hay.includes(currentSearch)) return;
+      }
+      pairs.push({ a, i });
+    });
+
+    if (pairs.length === 0) {
+      list.innerHTML = '<div class="empty-hint">没有匹配的账号</div>';
+      return;
+    }
+
+    list.innerHTML = pairs.map(({ a, i }) => {
+      const names = a.perms.map(k => {
+        const s = SERVICES.find(x => x.key === k);
+        return s ? s.label : k;
+      });
+      const st = getExpireStatus(a.expire);
+      let expTag;
+      if (st.type === "permanent") {
+        expTag = `<span class="exp-tag exp-ok">永久</span>`;
+      } else if (st.type === "invalid") {
+        expTag = `<span class="exp-tag exp-invalid">日期无效</span>`;
+      } else if (st.type === "expired") {
+        expTag = `<span class="exp-tag exp-expired">${esc(a.expire)} 已过期</span>`;
+      } else {
+        const d = st.days;
+        const text = d === 0 ? "今天到期" : `剩 ${d} 天`;
+        const cls = st.type === "warn" ? "exp-warn" : "exp-ok";
+        expTag = `<span class="exp-tag ${cls}">${esc(a.expire)} 到期（${text}）</span>`;
+      }
+      const summary = names.length
+        ? `<div class="perm-summary"><span>已开通：</span>${names.map(n => `<span class="name">${n}</span>`).join("")} ${expTag}</div>`
+        : `<div class="perm-summary"><span>已开通：</span><span class="none">未开通任何服务</span> ${expTag}</div>`;
+      return `
+      <div class="acct-card" data-idx="${i}">
+        <div class="acct-row-top">
+  <span style="width:10px;height:10px;border-radius:50%;flex-shrink:0;background:${onlineUsers.has(a.email) ? 'var(--green)' : 'rgba(255,255,255,0.15)'};box-shadow:${onlineUsers.has(a.email) ? '0 0 8px var(--green)' : 'none'};" title="${onlineUsers.has(a.email) ? '在线' : '离线'}"></span>
+  <input class="acct-field email" value="${esc(a.email)}" placeholder="邮箱" oninput="updateField(${i},'email',this.value)">
+          <input class="acct-field pass" value="${esc(a.pass)}" placeholder="密码" oninput="updateField(${i},'pass',this.value)">
+          <input class="acct-field expire" value="${esc(a.expire)}" placeholder="YYYY-MM-DD 或永久" oninput="updateField(${i},'expire',this.value)">
+          <button class="acct-del" onclick="removeAccount(${i})" title="删除">×</button>
+        </div>
+        <div class="perm-row">
+          ${SERVICES.map(s => `
+            <span class="perm-chip ${a.perms.includes(s.key) ? 'on' : ''}" onclick="togglePerm(${i},'${s.key}')">${s.label}</span>
+          `).join("")}
+        </div>
+        ${summary}
+      </div>`;
+    }).join("");
+  }
+
+  function esc(s) { return String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;"); }
+  function updateField(i, key, val) {
+    accounts[i][key] = val;
+    if (key === "expire") {
+      renderStats();
+      renderRemind();
+      renderFilterCounts();
+    }
+  }
+  function togglePerm(i, key) {
+    const arr = accounts[i].perms;
+    const idx = arr.indexOf(key);
+    if (idx === -1) arr.push(key); else arr.splice(idx, 1);
+    renderAll();
+  }
+  function addAccount() {
+    accounts.push({ email: "", pass: "", perms: [], expire: "" });
+    renderAll();
+    const cards = document.querySelectorAll(".acct-card");
+    if (cards.length) cards[cards.length - 1].querySelector(".email").focus();
+  }
+  function removeAccount(i) { accounts.splice(i, 1); renderAll(); }
+  function clearAll() {
+    if (!confirm("确定清空列表？")) return;
+    accounts = []; renderAll();
+    document.getElementById("output-box").innerText = "（点下面按钮生成）";
+  }
+
+  // ==========================================
+  // 生成：输出加密 blob
+  // ==========================================
+  async function generateOutput() {
+    const list = accounts
+      .filter(a => a.email.trim() && a.pass.trim())
+      .map(a => ({
+        email: a.email.trim(),
+        pass: a.pass.trim(),
+        perms: a.perms,
+        expire: a.expire.trim() || "permanent"
+      }));
+
+    if (!list.length) {
+      document.getElementById("output-box").innerText = "（没有有效账号）";
+      return;
+    }
+
+    try {
+      const blob = await encryptAccounts(list);
+      document.getElementById("output-box").innerText = blob;
+      showToast("已生成加密文本，点「复制全部」");
+    } catch (e) {
+      document.getElementById("output-box").innerText = "加密失败：" + e.message;
+      showToast("加密失败");
+    }
+  }
+
+  function copyOutput() {
+    const text = document.getElementById("output-box").innerText;
+    if (!text || text === "（点下面按钮生成）" || text === "（没有有效账号）" || text.startsWith("加密失败")) {
+      showToast("请先生成文本");
+      return;
+    }
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => showToast("已复制到剪贴板")).catch(() => fallbackCopy(text));
+    else fallbackCopy(text);
+  }
+  function fallbackCopy(text) {
+    const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); showToast("已复制到剪贴板"); } catch(e){ showToast("复制失败"); }
+    document.body.removeChild(ta);
+  }
+
+  document.getElementById("acct-search").addEventListener("input", e => {
+    currentSearch = e.target.value.trim().toLowerCase();
+    renderList();
+  });
+  document.querySelectorAll("#filter-chips .filter-chip").forEach(chip => {
+    chip.addEventListener("click", () => {
+      currentFilter = chip.dataset.filter;
+      document.querySelectorAll("#filter-chips .filter-chip").forEach(c => c.classList.toggle("active", c === chip));
+      renderList();
+    });
+  });
+
+  document.addEventListener('contextmenu', e => e.preventDefault());
+  document.oncontextmenu = () => false;
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.innerText = msg; t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 1800);
+  }
+</script>
+
+</body>
+</html>
